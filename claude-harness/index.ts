@@ -5,11 +5,16 @@ import { DEFAULT_CONFIG } from "../shared/config.ts";
 import { log, logError, logDivider } from "../shared/logger.ts";
 import type { HarnessConfig } from "../shared/types.ts";
 
+const rawArgs = process.argv.slice(2);
+const resumeIdx = rawArgs.findIndex((a) => a === "--resume" || a === "-r");
+const resume = resumeIdx !== -1;
+if (resume) rawArgs.splice(resumeIdx, 1);
+
 let userPrompt: string | undefined;
 
-const arg = process.argv[2];
+const arg = rawArgs[0];
 if (arg === "--file" || arg === "-f") {
-  const filePath = process.argv[3];
+  const filePath = rawArgs[1];
   if (!filePath) {
     console.error("Error: --file requires a path argument");
     process.exit(1);
@@ -19,22 +24,24 @@ if (arg === "--file" || arg === "-f") {
   userPrompt = arg;
 }
 
-if (!userPrompt) {
+if (!userPrompt && !resume) {
   console.error("Usage: bun run claude-harness/index.ts <prompt>");
   console.error('       bun run claude-harness/index.ts --file <path-to-prompt.md>');
+  console.error('       bun run claude-harness/index.ts --resume');
   console.error('Example: bun run claude-harness/index.ts "Build a task manager with REST API and dashboard"');
   process.exit(1);
 }
 
 const config: HarnessConfig = {
   ...DEFAULT_CONFIG,
-  userPrompt,
+  userPrompt: userPrompt ?? "",
   workDir: resolve("workspace/claude"),
+  resume,
 };
 
 logDivider();
 log("HARNESS", "ADVERSARIAL DEV - Claude Agent SDK Harness");
-log("HARNESS", `Prompt: "${userPrompt}"`);
+log("HARNESS", resume ? "Resuming previous run" : `Prompt: "${userPrompt}"`);
 logDivider();
 
 try {

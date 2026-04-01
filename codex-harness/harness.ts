@@ -10,8 +10,10 @@ import {
   writeSpec,
   readSpec,
   writeContract,
+  readContract,
   writeFeedback,
   writeProgress,
+  readProgress,
 } from "../shared/files.ts";
 import type {
   HarnessConfig,
@@ -34,12 +36,12 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
   log("HARNESS", `Work directory: ${config.workDir}`);
   log("HARNESS", `Max sprints: ${config.maxSprints} | Max retries: ${config.maxRetriesPerSprint} | Threshold: ${config.passThreshold}/10`);
 
-  await initWorkspace(config.workDir);
+  await initWorkspace(config.workDir, config.resume);
 
-  // Phase 1: Planning
-  logDivider();
-  log("HARNESS", "PHASE 1: PLANNING");
-  logDivider();
+  let spec = "";
+  let totalSprints = 0;
+  let startSprint = 1;
+  let resumed = false;
 
   const progress: HarnessProgress = {
     status: "planning",
@@ -48,33 +50,62 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
     completedSprints: 0,
     retryCount: 0,
   };
-  await writeProgress(config.workDir, progress);
 
-  const plannerResponse = await runPlanner(config.userPrompt, config.workDir);
-
-  // Planner may have written spec.md via its tools, or returned it as text
-  let spec: string;
-  try {
-    spec = await readSpec(config.workDir);
-  } catch {
-    log("HARNESS", "Planner returned spec as text, writing to spec.md");
-    await writeSpec(config.workDir, plannerResponse);
-    spec = plannerResponse;
+  // Attempt to resume from saved state
+  if (config.resume) {
+    try {
+      const savedProgress = await readProgress(config.workDir);
+      if (savedProgress.status === "complete") {
+        log("HARNESS", "Previous run already completed successfully. Nothing to resume.");
+        return { success: true, sprints: [], totalDurationMs: 0 };
+      }
+      spec = await readSpec(config.workDir);
+      startSprint = savedProgress.completedSprints + 1;
+      totalSprints = savedProgress.totalSprints;
+      Object.assign(progress, savedProgress);
+      for (let i = 1; i < startSprint; i++) {
+        results.push({ sprintNumber: i, passed: true, attempts: 0 });
+      }
+      log("HARNESS", `Resuming at sprint ${startSprint}/${totalSprints} (${savedProgress.completedSprints} previously completed)`);
+      resumed = true;
+    } catch {
+      log("HARNESS", "No valid saved state found, starting fresh");
+    }
   }
 
-  // Parse sprint count from spec - look for "Sprint N" patterns
-  const sprintNumbers = Array.from(spec.matchAll(/sprint\s+(\d+)/gi))
-    .map((m) => parseInt(m[1]!, 10))
-    .filter((n) => n > 0 && n <= config.maxSprints);
-  const totalSprints = sprintNumbers.length > 0
-    ? Math.min(Math.max(...sprintNumbers), config.maxSprints)
-    : 3; // Default to 3 if no sprint numbers found
+  if (!resumed) {
+    // Phase 1: Planning
+    logDivider();
+    log("HARNESS", "PHASE 1: PLANNING");
+    logDivider();
 
-  progress.totalSprints = totalSprints;
-  log("HARNESS", `Planner produced ${totalSprints} sprints`);
+    await writeProgress(config.workDir, progress);
+
+    const plannerResponse = await runPlanner(config.userPrompt, config.workDir);
+
+    // Planner may have written spec.md via its tools, or returned it as text
+    try {
+      spec = await readSpec(config.workDir);
+    } catch {
+      log("HARNESS", "Planner returned spec as text, writing to spec.md");
+      await writeSpec(config.workDir, plannerResponse);
+      spec = plannerResponse;
+    }
+
+    // Parse sprint count from spec - look for "Sprint N" patterns
+    const sprintNumbers = Array.from(spec.matchAll(/sprint\s+(\d+)/gi))
+      .map((m) => parseInt(m[1]!, 10))
+      .filter((n) => n > 0 && n <= config.maxSprints);
+    totalSprints = sprintNumbers.length > 0
+      ? Math.min(Math.max(...sprintNumbers), config.maxSprints)
+      : 3; // Default to 3 if no sprint numbers found
+
+    progress.totalSprints = totalSprints;
+    log("HARNESS", `Planner produced ${totalSprints} sprints`);
+  }
 
   // Phase 2-4: Sprint Loop
-  for (let sprint = 1; sprint <= totalSprints; sprint++) {
+  for (let sprint = startSprint; sprint <= totalSprints; sprint++) {
     logDivider();
     log("HARNESS", `SPRINT ${sprint}/${totalSprints}`);
     logDivider();
@@ -85,10 +116,23 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
     progress.retryCount = 0;
     await writeProgress(config.workDir, progress);
 
-    log("HARNESS", "Negotiating sprint contract...");
-    const contract = await negotiateContract(config.workDir, spec, sprint);
-    await writeContract(config.workDir, contract);
-    log("HARNESS", `Contract agreed: ${contract.criteria.length} criteria for ${contract.features.length} features`);
+    let contract: SprintContract;
+    if (resumed) {
+      try {
+        contract = await readContract(config.workDir, sprint);
+        log("HARNESS", `Reusing existing contract for sprint ${sprint}`);
+      } catch {
+        log("HARNESS", "Negotiating sprint contract...");
+        contract = await negotiateContract(config.workDir, spec, sprint);
+        await writeContract(config.workDir, contract);
+        log("HARNESS", `Contract agreed: ${contract.criteria.length} criteria for ${contract.features.length} features`);
+      }
+    } else {
+      log("HARNESS", "Negotiating sprint contract...");
+      contract = await negotiateContract(config.workDir, spec, sprint);
+      await writeContract(config.workDir, contract);
+      log("HARNESS", `Contract agreed: ${contract.criteria.length} criteria for ${contract.features.length} features`);
+    }
 
     // Phase 3-4: Build-Evaluate Loop
     let passed = false;

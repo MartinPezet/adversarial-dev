@@ -4,6 +4,7 @@ export interface HarnessConfig {
   maxSprints: number;
   maxRetriesPerSprint: number;
   passThreshold: number;
+  resume?: boolean;
 }
 
 export interface SprintContract {
