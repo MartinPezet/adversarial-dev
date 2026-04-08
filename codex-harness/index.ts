@@ -39,7 +39,9 @@ if (!userPrompt && !resume) {
 const config: HarnessConfig = {
   ...DEFAULT_CONFIG,
   userPrompt: userPrompt ?? "",
-  appDir: resolve("workspace/codex/app"),
+  appDir: process.env.WORKSPACE_DIRECTORY
+    ? resolve(process.env.WORKSPACE_DIRECTORY)
+    : resolve("workspace/codex/app"),
   resume,
 };
 
