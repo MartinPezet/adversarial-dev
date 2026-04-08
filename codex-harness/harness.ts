@@ -12,6 +12,8 @@ import {
   writeContract,
   readContract,
   writeFeedback,
+  readFeedback,
+  writeSprintAttemptSummary,
   writeProgress,
   readProgress,
 } from "../shared/files.ts";
@@ -43,6 +45,10 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
   let startSprint = 1;
   let resumed = false;
 
+  // Saved state for the interrupted sprint (populated during resume)
+  let savedStartRetry = 0;
+  let savedFeedbackHistory: EvalResult[] = [];
+
   const progress: HarnessProgress = {
     status: "planning",
     currentSprint: 0,
@@ -66,7 +72,21 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
       for (let i = 1; i < startSprint; i++) {
         results.push({ sprintNumber: i, passed: true, attempts: 0 });
       }
+
+      // Restore retry position and prior feedback for the interrupted sprint
+      if (savedProgress.status === "building" || savedProgress.status === "evaluating") {
+        savedStartRetry = savedProgress.retryCount;
+        for (let i = 0; i < savedStartRetry; i++) {
+          try {
+            savedFeedbackHistory.push(await readFeedback(config.workDir, savedProgress.currentSprint, i));
+          } catch {}
+        }
+      }
+
       log("HARNESS", `Resuming at sprint ${startSprint}/${totalSprints} (${savedProgress.completedSprints} previously completed)`);
+      if (savedStartRetry > 0) {
+        log("HARNESS", `Resuming sprint at retry ${savedStartRetry} with ${savedFeedbackHistory.length} prior attempt(s) loaded`);
+      }
       resumed = true;
     } catch {
       log("HARNESS", "No valid saved state found, starting fresh");
@@ -135,11 +155,13 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
     }
 
     // Phase 3-4: Build-Evaluate Loop
+    const isFirstResumedSprint = resumed && sprint === startSprint;
+    const sprintStartRetry = isFirstResumedSprint ? savedStartRetry : 0;
+    let sprintFeedbackHistory: EvalResult[] = isFirstResumedSprint ? [...savedFeedbackHistory] : [];
     let passed = false;
-    let lastEval: EvalResult | undefined;
     let attempts = 0;
 
-    for (let retry = 0; retry <= config.maxRetriesPerSprint; retry++) {
+    for (let retry = sprintStartRetry; retry <= config.maxRetriesPerSprint; retry++) {
       attempts = retry + 1;
 
       // Build
@@ -147,16 +169,18 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
       progress.retryCount = retry;
       await writeProgress(config.workDir, progress);
 
-      await runGenerator(config.workDir, spec, contract, lastEval);
+      await runGenerator(config.workDir, spec, contract, sprintFeedbackHistory);
 
       // Evaluate
       progress.status = "evaluating";
       await writeProgress(config.workDir, progress);
 
-      lastEval = await runEvaluator(config.workDir, contract, config.passThreshold);
-      await writeFeedback(config.workDir, sprint, retry, lastEval);
+      const evalResult = await runEvaluator(config.workDir, contract, config.passThreshold);
+      sprintFeedbackHistory.push(evalResult);
+      await writeFeedback(config.workDir, sprint, retry, evalResult);
+      await writeSprintAttemptSummary(config.workDir, sprint, attempts, evalResult);
 
-      if (lastEval.passed) {
+      if (evalResult.passed) {
         passed = true;
         log("HARNESS", `Sprint ${sprint} PASSED on attempt ${attempts}`);
         break;
@@ -173,7 +197,7 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
       sprintNumber: sprint,
       passed,
       attempts,
-      evalResult: lastEval,
+      evalResult: sprintFeedbackHistory.at(-1),
     });
 
     if (passed) {

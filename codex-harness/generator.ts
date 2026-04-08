@@ -8,17 +8,21 @@ export async function runGenerator(
   workDir: string,
   spec: string,
   contract: SprintContract,
-  previousFeedback?: EvalResult,
+  previousFeedback?: EvalResult[],
 ): Promise<{ response: string }> {
   const sprint = contract.sprintNumber;
-  const attempt = previousFeedback ? "retry" : "initial";
+  const attempt = previousFeedback?.length ? `retry ${previousFeedback.length}` : "initial";
   log("GENERATOR", `Sprint ${sprint} (${attempt}) - Building: ${contract.features.join(", ")}`);
 
   let taskPrompt = `## Product Spec\n\n${spec}\n\n## Sprint Contract\n\n${JSON.stringify(contract, null, 2)}`;
 
-  if (previousFeedback) {
-    taskPrompt += `\n\n## Evaluation Feedback (MUST ADDRESS)\n\n${JSON.stringify(previousFeedback, null, 2)}`;
-    taskPrompt += `\n\nThe previous attempt failed evaluation. Address every issue in the feedback above.`;
+  if (previousFeedback && previousFeedback.length > 0) {
+    taskPrompt += `\n\n## Attempt History (MUST ADDRESS ALL ISSUES)\n`;
+    for (const [i, result] of previousFeedback.entries()) {
+      const scores = Object.entries(result.scores).map(([k, v]) => `${k}: ${v}/10`).join(", ");
+      taskPrompt += `\n### Attempt ${i + 1} — FAILED\n**Summary:** ${result.overallSummary}\n**Scores:** ${scores}\n`;
+    }
+    taskPrompt += `\nAll ${previousFeedback.length} previous attempt(s) failed. Address every issue listed above.`;
   } else {
     taskPrompt += `\n\nImplement the features listed in this sprint contract. Work in the \`app/\` directory.`;
   }

@@ -86,6 +86,48 @@ export async function readFeedback(
   }
 }
 
+export async function writeSprintAttemptSummary(
+  workDir: string,
+  sprintNumber: number,
+  attemptNumber: number,
+  result: EvalResult,
+): Promise<void> {
+  const path = join(workDir, "feedback", `sprint-${sprintNumber}-attempts.md`);
+  const status = result.passed ? "PASSED" : "FAILED";
+  const timestamp = new Date().toISOString();
+  const scores = Object.entries(result.scores)
+    .map(([k, v]) => `${k}: ${v}/10`)
+    .join(", ");
+  const entry = `\n## Attempt ${attemptNumber} (${status}) — ${timestamp}\n**Summary:** ${result.overallSummary}\n**Scores:** ${scores}\n`;
+  try {
+    const existing = await readFile(path, "utf-8");
+    await writeFile(path, existing + entry, "utf-8");
+  } catch {
+    await writeFile(path, `# Sprint ${sprintNumber} — Attempt Log\n` + entry, "utf-8");
+  }
+}
+
+export async function writeGeneratorSession(
+  workDir: string,
+  sprintNumber: number,
+  retry: number,
+  sessionId: string,
+): Promise<void> {
+  const path = join(workDir, "feedback", `sprint-${sprintNumber}-retry-${retry}-session.json`);
+  await writeFile(path, JSON.stringify({ sessionId }, null, 2), "utf-8");
+}
+
+export async function readGeneratorSession(
+  workDir: string,
+  sprintNumber: number,
+  retry: number,
+): Promise<string> {
+  const path = join(workDir, "feedback", `sprint-${sprintNumber}-retry-${retry}-session.json`);
+  const raw = await readFile(path, "utf-8");
+  const { sessionId } = JSON.parse(raw) as { sessionId: string };
+  return sessionId;
+}
+
 export async function writeProgress(workDir: string, progress: HarnessProgress): Promise<void> {
   await writeFile(join(workDir, "progress.json"), JSON.stringify(progress, null, 2), "utf-8");
 }
