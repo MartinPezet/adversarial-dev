@@ -5,14 +5,14 @@ import { log, logError } from "../shared/logger.ts";
 import type { SprintContract, EvalResult } from "../shared/types.ts";
 
 export async function runEvaluator(
-  workDir: string,
+  appDir: string,
   contract: SprintContract,
   passThreshold: number,
 ): Promise<EvalResult> {
   const sprint = contract.sprintNumber;
   log("EVALUATOR", `Evaluating sprint ${sprint} against ${contract.criteria.length} criteria`);
 
-  const prompt = `IMPORTANT: Your working directory is ${workDir}. The application code is in ${workDir}/app/. All file operations must be within ${workDir}.
+  const prompt = `IMPORTANT: Your working directory is ${appDir}. The application code is in ${appDir}. All file operations must be within ${appDir}.
 
 ## Sprint Contract to Evaluate Against
 
@@ -24,10 +24,10 @@ Each criterion must score at least ${passThreshold}/10 to pass.
 
 ## Instructions
 
-Examine the application in the \`app/\` directory. Read the code, run it if possible, and score each criterion. Output ONLY the JSON evaluation object.`;
+Examine the application in the current working directory. Read the code, run it if possible, and score each criterion. Output ONLY the JSON evaluation object.`;
 
   const options: Options = {
-    cwd: workDir,
+    cwd: appDir,
     systemPrompt: EVALUATOR_SYSTEM_PROMPT,
     permissionMode: "bypassPermissions",
     allowDangerouslySkipPermissions: true,

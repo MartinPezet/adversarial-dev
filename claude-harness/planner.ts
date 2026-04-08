@@ -3,13 +3,14 @@ import { readFile } from "fs/promises";
 import { join } from "path";
 import { PLANNER_SYSTEM_PROMPT } from "../shared/prompts.ts";
 import { CLAUDE_MODEL, CLAUDE_MAX_TURNS } from "../shared/config.ts";
+import { HARNESS_DIR, harnessPath } from "../shared/files.ts";
 import { log, logError } from "../shared/logger.ts";
 
-export async function runPlanner(userPrompt: string, workDir: string): Promise<string> {
+export async function runPlanner(userPrompt: string, appDir: string): Promise<string> {
   log("PLANNER", `Starting planning for: "${userPrompt}"`);
 
   const options: Options = {
-    cwd: workDir,
+    cwd: appDir,
     systemPrompt: PLANNER_SYSTEM_PROMPT,
     permissionMode: "bypassPermissions",
     allowDangerouslySkipPermissions: true,
@@ -19,7 +20,7 @@ export async function runPlanner(userPrompt: string, workDir: string): Promise<s
     persistSession: false,
   };
 
-  const fullPrompt = `IMPORTANT: Your working directory is ${workDir}. All files you create (including spec.md) MUST be written inside this directory. Do NOT write files anywhere else.\n\n${userPrompt}`;
+  const fullPrompt = `IMPORTANT: Your working directory is ${appDir}. Write the spec to \`${HARNESS_DIR}/spec.md\` (relative to the working directory). Do NOT write files anywhere else.\n\n${userPrompt}`;
 
   let fullResponse = "";
   let completed = false;
@@ -48,7 +49,7 @@ export async function runPlanner(userPrompt: string, workDir: string): Promise<s
   // Try to read from disk as the primary source.
   if (!fullResponse) {
     try {
-      fullResponse = await readFile(join(workDir, "spec.md"), "utf-8");
+      fullResponse = await readFile(join(harnessPath(appDir), "spec.md"), "utf-8");
       log("PLANNER", "Read spec from file written by planner agent");
     } catch {
       logError("PLANNER", "No text response and no spec.md on disk");

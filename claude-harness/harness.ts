@@ -37,10 +37,10 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
   const results: SprintResult[] = [];
 
   log("HARNESS", "Initializing Claude Agent SDK harness");
-  log("HARNESS", `Work directory: ${config.workDir}`);
+  log("HARNESS", `Work directory: ${config.appDir}`);
   log("HARNESS", `Max sprints: ${config.maxSprints} | Max retries: ${config.maxRetriesPerSprint} | Threshold: ${config.passThreshold}/10`);
 
-  await initWorkspace(config.workDir, config.resume);
+  await initWorkspace(config.appDir, config.resume);
 
   let spec = "";
   let totalSprints = 0;
@@ -63,12 +63,12 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
   // Attempt to resume from saved state
   if (config.resume) {
     try {
-      const savedProgress = await readProgress(config.workDir);
+      const savedProgress = await readProgress(config.appDir);
       if (savedProgress.status === "complete") {
         log("HARNESS", "Previous run already completed successfully. Nothing to resume.");
         return { success: true, sprints: [], totalDurationMs: 0 };
       }
-      spec = await readSpec(config.workDir);
+      spec = await readSpec(config.appDir);
       startSprint = savedProgress.completedSprints + 1;
       totalSprints = savedProgress.totalSprints;
       Object.assign(progress, savedProgress);
@@ -81,13 +81,13 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
         savedStartRetry = savedProgress.retryCount;
         for (let i = 0; i < savedStartRetry; i++) {
           try {
-            savedFeedbackHistory.push(await readFeedback(config.workDir, savedProgress.currentSprint, i));
+            savedFeedbackHistory.push(await readFeedback(config.appDir, savedProgress.currentSprint, i));
           } catch {}
         }
         // If the build itself was interrupted, try to resume the generator session
         if (savedProgress.status === "building") {
           try {
-            savedResumeSessionId = await readGeneratorSession(config.workDir, savedProgress.currentSprint, savedProgress.retryCount);
+            savedResumeSessionId = await readGeneratorSession(config.appDir, savedProgress.currentSprint, savedProgress.retryCount);
             log("HARNESS", `Found generator session to resume: ${savedResumeSessionId.slice(0, 8)}...`);
           } catch {}
         }
@@ -109,16 +109,16 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
     log("HARNESS", "PHASE 1: PLANNING");
     logDivider();
 
-    await writeProgress(config.workDir, progress);
+    await writeProgress(config.appDir, progress);
 
-    const plannerResponse = await runPlanner(config.userPrompt, config.workDir);
+    const plannerResponse = await runPlanner(config.userPrompt, config.appDir);
 
     // Planner may have written spec.md via Write tool, or returned it as text
     try {
-      spec = await readSpec(config.workDir);
+      spec = await readSpec(config.appDir);
     } catch {
       log("HARNESS", "Planner returned spec as text, writing to spec.md");
-      await writeSpec(config.workDir, plannerResponse);
+      await writeSpec(config.appDir, plannerResponse);
       spec = plannerResponse;
     }
 
@@ -144,23 +144,23 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
     progress.status = "negotiating";
     progress.currentSprint = sprint;
     progress.retryCount = 0;
-    await writeProgress(config.workDir, progress);
+    await writeProgress(config.appDir, progress);
 
     let contract: SprintContract;
     if (resumed) {
       try {
-        contract = await readContract(config.workDir, sprint);
+        contract = await readContract(config.appDir, sprint);
         log("HARNESS", `Reusing existing contract for sprint ${sprint}`);
       } catch {
         log("HARNESS", "Negotiating sprint contract...");
-        contract = await negotiateContract(config.workDir, spec, sprint);
-        await writeContract(config.workDir, contract);
+        contract = await negotiateContract(config.appDir, spec, sprint);
+        await writeContract(config.appDir, contract);
         log("HARNESS", `Contract agreed: ${contract.criteria.length} criteria for ${contract.features.length} features`);
       }
     } else {
       log("HARNESS", "Negotiating sprint contract...");
-      contract = await negotiateContract(config.workDir, spec, sprint);
-      await writeContract(config.workDir, contract);
+      contract = await negotiateContract(config.appDir, spec, sprint);
+      await writeContract(config.appDir, contract);
       log("HARNESS", `Contract agreed: ${contract.criteria.length} criteria for ${contract.features.length} features`);
     }
 
@@ -178,20 +178,20 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
       // Build
       progress.status = "building";
       progress.retryCount = retry;
-      await writeProgress(config.workDir, progress);
+      await writeProgress(config.appDir, progress);
 
-      const { sessionId } = await runGenerator(config.workDir, spec, contract, sprintFeedbackHistory, sprintResumeSessionId);
+      const { sessionId } = await runGenerator(config.appDir, spec, contract, sprintFeedbackHistory, sprintResumeSessionId);
       sprintResumeSessionId = undefined; // only used on first attempt after resume
-      if (sessionId) await writeGeneratorSession(config.workDir, sprint, retry, sessionId);
+      if (sessionId) await writeGeneratorSession(config.appDir, sprint, retry, sessionId);
 
       // Evaluate
       progress.status = "evaluating";
-      await writeProgress(config.workDir, progress);
+      await writeProgress(config.appDir, progress);
 
-      const evalResult = await runEvaluator(config.workDir, contract, config.passThreshold);
+      const evalResult = await runEvaluator(config.appDir, contract, config.passThreshold);
       sprintFeedbackHistory.push(evalResult);
-      await writeFeedback(config.workDir, sprint, retry, evalResult);
-      await writeSprintAttemptSummary(config.workDir, sprint, attempts, evalResult);
+      await writeFeedback(config.appDir, sprint, retry, evalResult);
+      await writeSprintAttemptSummary(config.appDir, sprint, attempts, evalResult);
 
       if (evalResult.passed) {
         passed = true;
@@ -217,7 +217,7 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
       progress.completedSprints++;
     } else {
       progress.status = "failed";
-      await writeProgress(config.workDir, progress);
+      await writeProgress(config.appDir, progress);
       logError("HARNESS", `Harness stopped: sprint ${sprint} could not pass evaluation`);
       break;
     }
@@ -226,7 +226,7 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
   // Final status
   const allPassed = results.every((r) => r.passed);
   progress.status = allPassed ? "complete" : "failed";
-  await writeProgress(config.workDir, progress);
+  await writeProgress(config.appDir, progress);
 
   const totalDuration = Date.now() - startTime;
   logDivider();
@@ -237,7 +237,7 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
 }
 
 async function negotiateContract(
-  workDir: string,
+  appDir: string,
   spec: string,
   sprintNumber: number,
 ): Promise<SprintContract> {
@@ -245,7 +245,7 @@ async function negotiateContract(
   const proposalPrompt = `## Product Spec\n\n${spec}\n\n## Sprint Number: ${sprintNumber}\n\nPropose a sprint contract for this sprint.`;
 
   const proposalOptions: Options = {
-    cwd: workDir,
+    cwd: appDir,
     systemPrompt: CONTRACT_NEGOTIATION_GENERATOR_PROMPT,
     permissionMode: "bypassPermissions",
     allowDangerouslySkipPermissions: true,
@@ -271,7 +271,7 @@ async function negotiateContract(
   const reviewPrompt = `## Proposed Sprint Contract\n\n${proposalText}\n\nReview this contract.`;
 
   const reviewOptions: Options = {
-    cwd: workDir,
+    cwd: appDir,
     systemPrompt: CONTRACT_NEGOTIATION_EVALUATOR_PROMPT,
     permissionMode: "bypassPermissions",
     allowDangerouslySkipPermissions: true,

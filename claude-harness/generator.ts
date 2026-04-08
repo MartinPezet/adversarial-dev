@@ -5,7 +5,7 @@ import { log, logError } from "../shared/logger.ts";
 import type { SprintContract, EvalResult } from "../shared/types.ts";
 
 export async function runGenerator(
-  workDir: string,
+  appDir: string,
   spec: string,
   contract: SprintContract,
   previousFeedback?: EvalResult[],
@@ -15,7 +15,7 @@ export async function runGenerator(
   const attempt = previousFeedback?.length ? `retry ${previousFeedback.length}` : "initial";
   log("GENERATOR", `Sprint ${sprint} (${attempt}) - Building: ${contract.features.join(", ")}`);
 
-  let prompt = `IMPORTANT: Your working directory is ${workDir}. All code MUST be created inside ${workDir}/app/. Do NOT create files outside of ${workDir}.\n\n## Product Spec\n\n${spec}\n\n## Sprint Contract\n\n${JSON.stringify(contract, null, 2)}`;
+  let prompt = `IMPORTANT: Your working directory is ${appDir}. All code MUST be created inside ${appDir}. Do NOT create files outside of ${appDir}.\n\n## Product Spec\n\n${spec}\n\n## Sprint Contract\n\n${JSON.stringify(contract, null, 2)}`;
 
   if (previousFeedback && previousFeedback.length > 0) {
     prompt += `\n\n## Attempt History (MUST ADDRESS ALL ISSUES)\n`;
@@ -25,11 +25,11 @@ export async function runGenerator(
     }
     prompt += `\nAll ${previousFeedback.length} previous attempt(s) failed. Address every issue listed above.`;
   } else {
-    prompt += `\n\nImplement the features listed in this sprint contract. Work in the \`app/\` directory.`;
+    prompt += `\n\nImplement the features listed in this sprint contract. Work in the current working directory.`;
   }
 
   const options: Options = {
-    cwd: workDir,
+    cwd: appDir,
     systemPrompt: GENERATOR_SYSTEM_PROMPT,
     permissionMode: "bypassPermissions",
     allowDangerouslySkipPermissions: true,

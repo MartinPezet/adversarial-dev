@@ -1,6 +1,6 @@
 import type { HarnessConfig } from "./types.ts";
 
-export const DEFAULT_CONFIG: Omit<HarnessConfig, "userPrompt" | "workDir"> = {
+export const DEFAULT_CONFIG: Omit<HarnessConfig, "userPrompt" | "appDir"> = {
   maxSprints: 10,
   maxRetriesPerSprint: 3,
   passThreshold: 7,

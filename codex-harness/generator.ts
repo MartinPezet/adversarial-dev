@@ -5,7 +5,7 @@ import { log, logError } from "../shared/logger.ts";
 import type { SprintContract, EvalResult } from "../shared/types.ts";
 
 export async function runGenerator(
-  workDir: string,
+  appDir: string,
   spec: string,
   contract: SprintContract,
   previousFeedback?: EvalResult[],
@@ -24,14 +24,14 @@ export async function runGenerator(
     }
     taskPrompt += `\nAll ${previousFeedback.length} previous attempt(s) failed. Address every issue listed above.`;
   } else {
-    taskPrompt += `\n\nImplement the features listed in this sprint contract. Work in the \`app/\` directory.`;
+    taskPrompt += `\n\nImplement the features listed in this sprint contract. Work in the current working directory.`;
   }
 
   const fullPrompt = `${GENERATOR_SYSTEM_PROMPT}\n\n---\n\n${taskPrompt}`;
 
   const codex = new Codex();
   const thread = codex.startThread({
-    workingDirectory: workDir,
+    workingDirectory: appDir,
     sandboxMode: "danger-full-access",
     networkAccessEnabled: CODEX_NETWORK_ACCESS,
     approvalPolicy: "never",

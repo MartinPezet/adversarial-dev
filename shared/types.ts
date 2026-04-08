@@ -1,6 +1,6 @@
 export interface HarnessConfig {
   userPrompt: string;
-  workDir: string;
+  appDir: string;
   maxSprints: number;
   maxRetriesPerSprint: number;
   passThreshold: number;

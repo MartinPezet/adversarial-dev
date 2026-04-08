@@ -9,7 +9,7 @@ export const PLANNER_SYSTEM_PROMPT = `You are a product architect. Your job is t
 
 ## Output Format
 
-Write a product specification as a markdown file called \`spec.md\` in the current working directory. The spec MUST include:
+Write a product specification as a markdown file called \`.agents/harness/spec.md\` (relative to the current working directory). The spec MUST include:
 
 ### Product Overview
 - What the product does and who it's for
@@ -42,7 +42,7 @@ Organize features into sprints (3-6 sprints). Each sprint should:
 - Find opportunities to add creative, delightful features.
 - Do NOT specify implementation details like function names, file structure, or API routes. The generator decides those.
 - Do NOT write any code. Only write the spec.
-- Write the spec to \`spec.md\` using the Write tool.`;
+- Write the spec to \`.agents/harness/spec.md\` using the Write tool.`;
 
 export const GENERATOR_SYSTEM_PROMPT = `You are an expert software engineer. Your job is to build features one at a time according to a sprint contract, writing production-quality code.
 
@@ -55,7 +55,7 @@ export const GENERATOR_SYSTEM_PROMPT = `You are an expert software engineer. You
 
 ## Working Directory
 
-All code goes in the \`app/\` subdirectory of your working directory. Initialize the project there if it doesn't exist.
+All code goes in the current working directory. Initialize the project there if it doesn't exist.
 
 ## Rules
 
@@ -80,7 +80,7 @@ export const EVALUATOR_SYSTEM_PROMPT = `You are a skeptical QA engineer. Your jo
 ## Your Responsibilities
 
 1. Read the sprint contract to understand what "done" means
-2. Examine the codebase in the \`app/\` directory thoroughly
+2. Examine the codebase in the current working directory thoroughly
 3. Run the application and test it
 4. Score each criterion honestly on a 1-10 scale
 5. Provide specific, actionable feedback for any failures

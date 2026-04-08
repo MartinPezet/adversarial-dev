@@ -26,16 +26,20 @@ if (arg === "--file" || arg === "-f") {
 
 if (!userPrompt && !resume) {
   console.error("Usage: bun run claude-harness/index.ts <prompt>");
-  console.error('       bun run claude-harness/index.ts --file <path-to-prompt.md>');
-  console.error('       bun run claude-harness/index.ts --resume');
-  console.error('Example: bun run claude-harness/index.ts "Build a task manager with REST API and dashboard"');
+  console.error(
+    "       bun run claude-harness/index.ts --file <path-to-prompt.md>",
+  );
+  console.error("       bun run claude-harness/index.ts --resume");
+  console.error(
+    'Example: bun run claude-harness/index.ts "Build a task manager with REST API and dashboard"',
+  );
   process.exit(1);
 }
 
 const config: HarnessConfig = {
   ...DEFAULT_CONFIG,
   userPrompt: userPrompt ?? "",
-  workDir: resolve("workspace/claude"),
+  appDir: resolve("workspace/claude/app"),
   resume,
 };
 
@@ -54,16 +58,30 @@ try {
     logError("HARNESS", "Harness completed with failures.");
   }
 
-  log("HARNESS", `Total time: ${(result.totalDurationMs / 1000 / 60).toFixed(1)} minutes`);
-  log("HARNESS", `Sprints passed: ${result.sprints.filter((s) => s.passed).length}/${result.sprints.length}`);
+  log(
+    "HARNESS",
+    `Total time: ${(result.totalDurationMs / 1000 / 60).toFixed(1)} minutes`,
+  );
+  log(
+    "HARNESS",
+    `Sprints passed: ${result.sprints.filter((s) => s.passed).length}/${result.sprints.length}`,
+  );
 
   for (const sprint of result.sprints) {
-    const status = sprint.passed ? "\x1b[32mPASS\x1b[0m" : "\x1b[31mFAIL\x1b[0m";
-    log("HARNESS", `  Sprint ${sprint.sprintNumber}: [${status}] (${sprint.attempts} attempts)`);
+    const status = sprint.passed
+      ? "\x1b[32mPASS\x1b[0m"
+      : "\x1b[31mFAIL\x1b[0m";
+    log(
+      "HARNESS",
+      `  Sprint ${sprint.sprintNumber}: [${status}] (${sprint.attempts} attempts)`,
+    );
   }
 
   process.exit(result.success ? 0 : 1);
 } catch (error) {
-  logError("HARNESS", `Fatal error: ${error instanceof Error ? error.message : String(error)}`);
+  logError(
+    "HARNESS",
+    `Fatal error: ${error instanceof Error ? error.message : String(error)}`,
+  );
   process.exit(1);
 }

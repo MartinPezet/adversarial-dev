@@ -3,12 +3,12 @@ import { PLANNER_SYSTEM_PROMPT } from "../shared/prompts.ts";
 import { CODEX_MODEL, CODEX_NETWORK_ACCESS } from "../shared/config.ts";
 import { log, logError } from "../shared/logger.ts";
 
-export async function runPlanner(userPrompt: string, workDir: string): Promise<string> {
+export async function runPlanner(userPrompt: string, appDir: string): Promise<string> {
   log("PLANNER", `Starting planning for: "${userPrompt}"`);
 
   const codex = new Codex();
   const thread = codex.startThread({
-    workingDirectory: workDir,
+    workingDirectory: appDir,
     sandboxMode: "danger-full-access",
     networkAccessEnabled: CODEX_NETWORK_ACCESS,
     approvalPolicy: "never",
