@@ -2,7 +2,7 @@ import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
 import { readFile } from "fs/promises";
 import { join } from "path";
 import { PLANNER_SYSTEM_PROMPT } from "../shared/prompts.ts";
-import { CLAUDE_MODEL, CLAUDE_MAX_TURNS } from "../shared/config.ts";
+import { CLAUDE_MODEL, PLANNER_MAX_TURNS } from "../shared/config.ts";
 import { HARNESS_DIR, harnessPath } from "../shared/files.ts";
 import { log, logError } from "../shared/logger.ts";
 
@@ -16,7 +16,7 @@ export async function runPlanner(userPrompt: string, appDir: string): Promise<st
     allowDangerouslySkipPermissions: true,
     tools: ["Read", "Write"],
     model: CLAUDE_MODEL,
-    maxTurns: CLAUDE_MAX_TURNS,
+    maxTurns: PLANNER_MAX_TURNS,
     persistSession: false,
   };
 

@@ -1,12 +1,11 @@
 import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
 import { GENERATOR_SYSTEM_PROMPT } from "../shared/prompts.ts";
-import { CLAUDE_MODEL, CLAUDE_MAX_TURNS } from "../shared/config.ts";
+import { CLAUDE_MODEL, GENERATOR_MAX_TURNS } from "../shared/config.ts";
 import { log, logError } from "../shared/logger.ts";
 import type { SprintContract, EvalResult } from "../shared/types.ts";
 
 export async function runGenerator(
   appDir: string,
-  spec: string,
   contract: SprintContract,
   previousFeedback?: EvalResult[],
   resumeSession?: string,
@@ -15,13 +14,19 @@ export async function runGenerator(
   const attempt = previousFeedback?.length ? `retry ${previousFeedback.length}` : "initial";
   log("GENERATOR", `Sprint ${sprint} (${attempt}) - Building: ${contract.features.join(", ")}`);
 
-  let prompt = `IMPORTANT: Your working directory is ${appDir}. All code MUST be created inside ${appDir}. Do NOT create files outside of ${appDir}.\n\n## Product Spec\n\n${spec}\n\n## Sprint Contract\n\n${JSON.stringify(contract, null, 2)}`;
+  let prompt = `IMPORTANT: Your working directory is ${appDir}. All code MUST be created inside ${appDir}. Do NOT create files outside of ${appDir}.\n\nRead the product spec from \`.agents/harness/spec.md\` before starting.\n\n## Sprint Contract\n\n${JSON.stringify(contract, null, 2)}`;
 
   if (previousFeedback && previousFeedback.length > 0) {
     prompt += `\n\n## Attempt History (MUST ADDRESS ALL ISSUES)\n`;
     for (const [i, result] of previousFeedback.entries()) {
-      const scores = Object.entries(result.scores).map(([k, v]) => `${k}: ${v}/10`).join(", ");
-      prompt += `\n### Attempt ${i + 1} — FAILED\n**Summary:** ${result.overallSummary}\n**Scores:** ${scores}\n`;
+      prompt += `\n### Attempt ${i + 1} — FAILED\n**Summary:** ${result.overallSummary}\n`;
+      const failed = result.feedback.filter((f) => f.score < 7);
+      if (failed.length > 0) {
+        prompt += `**Failed criteria:**\n`;
+        for (const item of failed) {
+          prompt += `- **${item.criterion}** (${item.score}/10): ${item.details}\n`;
+        }
+      }
     }
     prompt += `\nAll ${previousFeedback.length} previous attempt(s) failed. Address every issue listed above.`;
   } else {
@@ -35,7 +40,7 @@ export async function runGenerator(
     allowDangerouslySkipPermissions: true,
     tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
     model: CLAUDE_MODEL,
-    maxTurns: CLAUDE_MAX_TURNS,
+    maxTurns: GENERATOR_MAX_TURNS,
     persistSession: true,
     ...(resumeSession ? { resume: resumeSession } : {}),
   };

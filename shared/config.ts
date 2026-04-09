@@ -7,7 +7,14 @@ export const DEFAULT_CONFIG: Omit<HarnessConfig, "userPrompt" | "appDir"> = {
 };
 
 export const CLAUDE_MODEL = "claude-sonnet-4-6";
+export const CLAUDE_NEGOTIATION_MODEL = "claude-haiku-4-5";
 export const CODEX_MODEL = "gpt-5.4";
 
-export const CLAUDE_MAX_TURNS = 50;
+export const GENERATOR_MAX_TURNS = 50;
+export const EVALUATOR_MAX_TURNS = 25;
+export const PLANNER_MAX_TURNS = 10;
+export const NEGOTIATION_MAX_TURNS = 10;
+
+/** @deprecated Use role-specific MAX_TURNS constants instead */
+export const CLAUDE_MAX_TURNS = GENERATOR_MAX_TURNS;
 export const CODEX_NETWORK_ACCESS = true;

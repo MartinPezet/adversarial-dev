@@ -3,7 +3,7 @@ import {
   CONTRACT_NEGOTIATION_GENERATOR_PROMPT,
   CONTRACT_NEGOTIATION_EVALUATOR_PROMPT,
 } from "../shared/prompts.ts";
-import { CLAUDE_MODEL } from "../shared/config.ts";
+import { CLAUDE_NEGOTIATION_MODEL, NEGOTIATION_MAX_TURNS } from "../shared/config.ts";
 import { log, logError, logDivider } from "../shared/logger.ts";
 import {
   initWorkspace,
@@ -180,7 +180,7 @@ export async function runHarness(config: HarnessConfig): Promise<HarnessResult> 
       progress.retryCount = retry;
       await writeProgress(config.appDir, progress);
 
-      const { sessionId } = await runGenerator(config.appDir, spec, contract, sprintFeedbackHistory, sprintResumeSessionId);
+      const { sessionId } = await runGenerator(config.appDir, contract, sprintFeedbackHistory, sprintResumeSessionId);
       sprintResumeSessionId = undefined; // only used on first attempt after resume
       if (sessionId) await writeGeneratorSession(config.appDir, sprint, retry, sessionId);
 
@@ -242,7 +242,7 @@ async function negotiateContract(
   sprintNumber: number,
 ): Promise<SprintContract> {
   // Generator proposes contract
-  const proposalPrompt = `## Product Spec\n\n${spec}\n\n## Sprint Number: ${sprintNumber}\n\nPropose a sprint contract for this sprint.`;
+  const proposalPrompt = `The product spec is at \`.agents/harness/spec.md\` — read it first.\n\n## Sprint Number: ${sprintNumber}\n\nPropose a sprint contract for this sprint.`;
 
   const proposalOptions: Options = {
     cwd: appDir,
@@ -250,8 +250,8 @@ async function negotiateContract(
     permissionMode: "bypassPermissions",
     allowDangerouslySkipPermissions: true,
     tools: ["Read"],
-    model: CLAUDE_MODEL,
-    maxTurns: 10,
+    model: CLAUDE_NEGOTIATION_MODEL,
+    maxTurns: NEGOTIATION_MAX_TURNS,
     persistSession: false,
   };
 
@@ -276,8 +276,8 @@ async function negotiateContract(
     permissionMode: "bypassPermissions",
     allowDangerouslySkipPermissions: true,
     tools: ["Read"],
-    model: CLAUDE_MODEL,
-    maxTurns: 10,
+    model: CLAUDE_NEGOTIATION_MODEL,
+    maxTurns: NEGOTIATION_MAX_TURNS,
     persistSession: false,
   };
 

@@ -1,6 +1,6 @@
 import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
 import { EVALUATOR_SYSTEM_PROMPT } from "../shared/prompts.ts";
-import { CLAUDE_MODEL, CLAUDE_MAX_TURNS } from "../shared/config.ts";
+import { CLAUDE_MODEL, EVALUATOR_MAX_TURNS } from "../shared/config.ts";
 import { log, logError } from "../shared/logger.ts";
 import type { SprintContract, EvalResult } from "../shared/types.ts";
 
@@ -33,7 +33,7 @@ Examine the application in the current working directory. Read the code, run it 
     allowDangerouslySkipPermissions: true,
     tools: ["Read", "Bash", "Glob", "Grep"],
     model: CLAUDE_MODEL,
-    maxTurns: CLAUDE_MAX_TURNS,
+    maxTurns: EVALUATOR_MAX_TURNS,
     persistSession: false,
   };
 
